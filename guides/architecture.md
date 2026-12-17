@@ -11,32 +11,32 @@ graph TB
     
     %% Backend Services
     Lambda[fa:fa-bolt Lambda<br/>alex-ingest<br/>Document Processing]
-    AppRunner[fa:fa-server App Runner<br/>alex-researcher<br/>AI Agent Service]
+    Researcher[fa:fa-bolt Lambda<br/>alex-researcher<br/>AI Agent Service]
     
     %% Scheduler Components
     EventBridge[fa:fa-clock EventBridge<br/>Scheduler<br/>Every 2 Hours]
-    SchedulerLambda[fa:fa-bolt Lambda<br/>alex-scheduler<br/>Trigger Research]
+    SchedulerLambda[fa:fa-bolt Lambda<br/>alex-researcher-scheduler<br/>Trigger Research]
     
     %% AI Services
     SageMaker[fa:fa-brain SageMaker<br/>Embedding Model<br/>all-MiniLM-L6-v2]
-    Bedrock[fa:fa-robot AWS Bedrock<br/>OSS 120B Model<br/>us-west-2]
+    Bedrock[fa:fa-robot AWS Bedrock<br/>Nova Pro Model<br/>us-west-2]
     
     %% Data Storage
     S3Vectors[fa:fa-database S3 Vectors<br/>Vector Storage<br/>90% Cost Reduction!]
     ECR[fa:fa-archive ECR<br/>Docker Registry<br/>Researcher Images]
     
     %% Connections
-    AppRunner -->|Store Research| APIGW
-    AppRunner -->|Generate| Bedrock
+    Researcher -->|Store Research| APIGW
+    Researcher -->|Generate| Bedrock
     APIGW -->|Invoke| Lambda
     
     EventBridge -->|Every 2hrs| SchedulerLambda
-    SchedulerLambda -->|Call /research/auto| AppRunner
+    SchedulerLambda -->|Call /research| Researcher
     
     Lambda -->|Get Embeddings| SageMaker
     Lambda -->|Store Vectors| S3Vectors
     
-    AppRunner -.->|Pull Image| ECR
+    Researcher -.->|Pull Image| ECR
     
     %% Styling
     classDef aws fill:#FF9900,stroke:#232F3E,stroke-width:2px,color:#fff
@@ -45,7 +45,7 @@ graph TB
     classDef highlight fill:#90EE90,stroke:#228B22,stroke-width:3px,color:#000
     classDef scheduler fill:#9333EA,stroke:#6B21A8,stroke-width:2px,color:#fff
     
-    class APIGW,Lambda,AppRunner,SageMaker,ECR,SchedulerLambda aws
+    class APIGW,Lambda,Researcher,SageMaker,ECR,SchedulerLambda aws
     class Bedrock ai
     class S3Vectors storage
     class S3Vectors highlight
@@ -75,16 +75,17 @@ graph TB
   - Runtime: Python 3.12
   - Memory: 512MB
   - Timeout: 30 seconds
-- **alex-scheduler**: Triggers automated research
-  - Runtime: Python 3.11
-  - Memory: 128MB
-  - Timeout: 150 seconds
+- **alex-researcher-scheduler**: Triggers automated research
+  - Runtime: Python 3.12
+  - Memory: 256MB
+  - Timeout: 180 seconds
 
-### 4. **App Runner**
-- **Service**: alex-researcher
+### 4. **Researcher Lambda**
+- **Function**: alex-researcher (App Runner in the videos)
 - **Purpose**: Hosts the AI research agent
-- **Resources**: 1 vCPU, 2GB RAM
-- **Features**: Auto-scaling, HTTPS endpoint
+- **Package**: Docker container image from ECR
+- **Resources**: 2GB RAM, 5 minute timeout
+- **Features**: Auto-scaling, public HTTPS Function URL
 
 ### 5. **SageMaker Serverless**
 - **Model**: sentence-transformers/all-MiniLM-L6-v2
@@ -95,26 +96,26 @@ graph TB
 ### 6. **EventBridge Scheduler**
 - **Rule**: alex-research-schedule
 - **Schedule**: Every 2 hours
-- **Target**: alex-scheduler Lambda
+- **Target**: alex-researcher-scheduler Lambda
 - **Purpose**: Automated research generation
 
 ### 7. **AWS Bedrock**
 - **Provider**: AWS Bedrock
-- **Model**: OpenAI OSS 120B (open-weight model)
-- **Region**: us-west-2 (model only available here)
+- **Model**: Amazon Nova Pro (see Step 0 of [Guide 4](4_researcher.md) for other choices)
+- **Region**: us-west-2 by default
 - **Purpose**: Research generation and analysis
-- **Features**: 128K context window, cross-region access
+- **Features**: 300K context window, cross-region inference
 
 ## Data Flow
 
 1. **Manual Research Flow**:
    ```
-   User → App Runner → Bedrock (generate) → API Gateway → Lambda → S3 Vectors
+   User → Researcher Lambda → Bedrock (generate) → API Gateway → Ingest Lambda → S3 Vectors
    ```
 
 2. **Automated Research Flow**:
    ```
-   EventBridge (every 2hrs) → Lambda Scheduler → App Runner → Bedrock → API Gateway → Lambda → S3 Vectors
+   EventBridge (every 2hrs) → Scheduler Lambda → Researcher Lambda → Bedrock → API Gateway → Ingest Lambda → S3 Vectors
    ```
 
 3. **Direct Ingest Flow**:
@@ -134,16 +135,15 @@ graph TB
 | S3 Vectors | ~$30 | 90% cheaper than OpenSearch! |
 | SageMaker Serverless | ~$5-10 | Pay per request |
 | Lambda | ~$1 | Minimal invocations |
-| App Runner | ~$5 | 1 vCPU, 2GB RAM |
 | API Gateway | ~$1 | REST API |
-| **Total** | **~$42-47** | Previously ~$250+ |
+| **Total** | **~$37-42** | Previously ~$250+ |
 
 ## Security Features
 
 - **API Gateway**: API key authentication
 - **IAM Roles**: Least privilege access
 - **S3 Vectors**: Always private (no public access)
-- **App Runner**: HTTPS by default
+- **Researcher**: HTTPS by default (the Function URL is public, with no authentication)
 - **Secrets**: Environment variables for API keys
 
 ## Deployment Architecture
@@ -171,7 +171,7 @@ graph LR
 ## Technology Stack
 
 - **Infrastructure**: Terraform
-- **Compute**: Lambda, App Runner
+- **Compute**: Lambda
 - **AI/ML**: SageMaker, AWS Bedrock
 - **Storage**: S3 Vectors
 - **API**: API Gateway

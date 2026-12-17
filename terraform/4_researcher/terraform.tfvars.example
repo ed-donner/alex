@@ -1,7 +1,7 @@
 # Part 4: Researcher Agent Configuration
 # Copy this file to terraform.tfvars and update with your values
 
-# Your AWS region for App Runner (can be any region with App Runner support)
+# Your AWS region (the same as DEFAULT_AWS_REGION in your .env file)
 aws_region = "us-east-1"
 
 # Your OpenAI API key (get from https://platform.openai.com/api-keys)

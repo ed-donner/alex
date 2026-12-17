@@ -8,7 +8,7 @@ Each part of the course has its own independent Terraform directory:
 
 - **`2_sagemaker/`** - SageMaker serverless endpoint for embeddings (Guide 2)
 - **`3_ingestion/`** - S3 Vectors, Lambda, and API Gateway for document ingestion (Guide 3)
-- **`4_researcher/`** - App Runner service for AI researcher agent (Guide 4)
+- **`4_researcher/`** - Lambda function for the AI researcher agent (Guide 4)
 - **`5_database/`** - Aurora Serverless v2 PostgreSQL with Data API (Guide 5)
 - **`6_agents/`** - Lambda functions for agent orchestra (Guide 6)
 - **`7_frontend/`** - API Lambda and frontend infrastructure (Guide 7)

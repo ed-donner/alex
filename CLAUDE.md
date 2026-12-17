@@ -12,7 +12,7 @@ The student has an AWS root user, and also an IAM user called "aiengineer" with 
 
 Students will deploy a complete production AI system featuring:
 - **Multi-agent collaboration**: 5 specialized AI agents working together via orchestration
-- **Serverless architecture**: Lambda, Aurora Serverless v2, App Runner, API Gateway, SQS
+- **Serverless architecture**: Lambda, Aurora Serverless v2, API Gateway, SQS
 - **Cost-optimized vector storage**: S3 Vectors (90% cheaper than OpenSearch)
 - **Real-time financial analysis**: Portfolio management, retirement projections, market research
 - **Production-grade practices**: Observability, guardrails, security, monitoring
@@ -57,7 +57,7 @@ alex/
 │   ├── reporter/        # Portfolio analysis agent
 │   ├── charter/         # Visualization agent
 │   ├── retirement/      # Retirement projection agent
-│   ├── researcher/      # Market research agent (App Runner)
+│   ├── researcher/      # Market research agent (Lambda container)
 │   ├── ingest/          # Document ingestion Lambda
 │   ├── database/        # Shared database library
 │   └── api/             # FastAPI backend for frontend
@@ -70,7 +70,7 @@ alex/
 ├── terraform/           # Infrastructure as Code (IMPORTANT: Independent directories)
 │   ├── 2_sagemaker/     # SageMaker embedding endpoint
 │   ├── 3_ingestion/     # S3 Vectors and ingest Lambda
-│   ├── 4_researcher/    # App Runner research service
+│   ├── 4_researcher/    # Lambda research service
 │   ├── 5_database/      # Aurora Serverless v2
 │   ├── 6_agents/        # Multi-agent Lambda functions
 │   ├── 7_frontend/      # CloudFront, S3, API Gateway
@@ -111,7 +111,8 @@ alex/
 
 **Day 5 - Research Agent**
 - **Guide 4: Researcher Agent** (4_researcher.md)
-  - Deploy autonomous research agent on App Runner
+  - Deploy autonomous research agent on Lambda, as a container image with a public Function URL (the videos use App Runner)
+  - `backend/researcher/deploy.py` does the whole deployment, after `terraform.tfvars` is set and `terraform init` has been run
   - Use AWS Bedrock with Nova Pro model
   - Integrate Playwright MCP server for web browsing
   - Set up EventBridge scheduler (optional)
@@ -206,7 +207,7 @@ Before writing any code, check these common issues:
 - Missing IAM policies for specific AWS services
 - Region-specific permissions (especially for Bedrock inference profiles)
 - Inference profiles require permissions for MULTIPLE regions
-- **Check**: IAM policies, AWS region settings, Bedrock model access
+- **Check**: IAM policies, AWS region settings, Bedrock quotas
 
 **Terraform Variables Not Set**
 - Each terraform directory needs its `terraform.tfvars` file configured
@@ -216,14 +217,14 @@ Before writing any code, check these common issues:
 **AWS Region Mismatches**
 - Bedrock models may only be available in specific regions
 - Nova Pro requires inference profiles
-- Cross-region resource access may need models to have been approved in Bedrock in multiple regions
+- The prefix of an inference profile (`us.`, `eu.`, `apac.`) must match the Bedrock region
 - **Check**: Region consistency across configuration files
 
-**Model Access Not Granted**
-- AWS Bedrock requires explicit model access requests
+**Bedrock Quotas Too Low**
+- AWS no longer requires model access requests for Bedrock. It uses quotas instead, and some accounts have a very low quota or none
 - Nova Pro is the recommended model (Claude Sonnet has strict rate limits)
-- Access is per-region; inference profiles may require multiple regions to have access
-- **Check**: Bedrock console → Model access
+- Quotas are per-region
+- **Check**: Service Quotas console → Amazon Bedrock, filtered on the model name. See question 42 in Ed's FAQ at https://edwarddonner.com/faq/
 
 ### 4. **Current Model Strategy**
 
@@ -231,7 +232,7 @@ Before writing any code, check these common issues:
 - Nova Pro (`us.amazon.nova-pro-v1:0` or `eu.amazon.nova-pro-v1:0`) is the recommended model
 - Requires inference profiles for cross-region access
 - Claude Sonnet has too strict rate limits for this project
-- Students need to request access in AWS Bedrock console, and potentially for multiple regions
+- Students don't need to request model access, but might need a quota increase
 
 ### 5. **Testing Approach**
 
@@ -385,24 +386,23 @@ The most common issues relate to AWS region choices! Check environment variables
 
 **Not the solution**: Changing uv project configurations (this is a red herring)
 
-### Issue 2: Region issues and Bedrock Model Access Denied
+### Issue 2: Region issues and Bedrock Access Denied or Quota Errors
 
-**Symptoms**: "Access denied" or "Model not found" errors when running agents
+**Symptoms**: "Access denied", "Model not found", rate limit or quota errors when running agents
 
-**Root Cause**: Model access not granted in Bedrock, or wrong region
+**Root Cause**: Wrong region, missing IAM permissions, or a Bedrock quota that is too low
 
 **Diagnosis**:
 1. Which model are they trying to use?
 2. Which region is their code running in?
-3. Have they requested model access in Bedrock console?
+3. Do they have quota for that model in that region?
 4. For inference profiles: Do they have permissions for multiple regions?
 5. Are the right environment variables being set? LiteLLM needs `AWS_REGION_NAME`. Check that nothing is being hardcoded in the code, and that tfvars are set right. Add logging to confirm which region is being used.
 
 **Solution**:
-1. Go to Bedrock console in the correct region
-2. Click "Model access"
-3. Request access to Nova Pro
-4. For cross-region: Set up inference profiles with multi-region permissions
+1. Make sure the inference profile prefix (`us.`, `eu.`, `apac.`) matches the Bedrock region
+2. Check the quota in the Service Quotas console, and request an increase if needed (question 42 in Ed's FAQ at https://edwarddonner.com/faq/)
+3. For cross-region: Set up inference profiles with multi-region permissions
 
 ### Issue 3: Terraform Apply Fails
 
@@ -473,7 +473,7 @@ The most common issues relate to AWS region choices! Check environment variables
 - API Gateway with API key
 
 **Guide 4**: Research Agent
-- App Runner service (Researcher)
+- Lambda function with a public Function URL (Researcher)
 - ECR repository
 - EventBridge scheduler (optional)
 

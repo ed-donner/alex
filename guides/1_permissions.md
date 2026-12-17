@@ -26,10 +26,10 @@ Here's what you'll be building across all the guides:
 
 ```mermaid
 graph TB
-    User[User] -->|Research| AR[App Runner<br/>AI Researcher]
+    User[User] -->|Research| AR[Lambda<br/>AI Researcher]
     Schedule[EventBridge<br/>Every 2 Hours] -->|Trigger| SchedLambda[Lambda<br/>Scheduler]
     SchedLambda -->|Call| AR
-    AR -->|Generate| Bedrock[AWS Bedrock<br/>OSS 120B Model]
+    AR -->|Generate| Bedrock[AWS Bedrock<br/>Nova Pro Model]
     AR -->|Store| Lambda[Lambda<br/>Ingest]
     Lambda -->|Embed| SM[SageMaker<br/>Embeddings]
     Lambda -->|Index| S3V[(S3 Vectors<br/>90% Cheaper!)]

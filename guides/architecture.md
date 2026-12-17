@@ -74,7 +74,7 @@ graph TB
 - **alex-ingest**: Processes documents and stores embeddings
   - Runtime: Python 3.12
   - Memory: 512MB
-  - Timeout: 30 seconds
+  - Timeout: 60 seconds
 - **alex-researcher-scheduler**: Triggers automated research
   - Runtime: Python 3.12
   - Memory: 256MB
@@ -91,7 +91,7 @@ graph TB
 - **Model**: sentence-transformers/all-MiniLM-L6-v2
 - **Purpose**: Generate 384-dimensional embeddings
 - **Memory**: 3GB
-- **Concurrency**: 10 max
+- **Concurrency**: 2 max
 
 ### 6. **EventBridge Scheduler**
 - **Rule**: alex-research-schedule

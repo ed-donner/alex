@@ -75,21 +75,13 @@ Read this seminal post by Google DeepMind Senior AI Relation Engineer Philipp Sc
 
 https://www.philschmid.de/context-engineering
 
-## Step 0: Request Additional Bedrock Model Access
+## Step 0: Your Bedrock Model
 
-Our agents use Amazon's Nova Pro model for improved reliability. Let's ensure you have access:
+### IMPORTANT - CHANGED SINCE THE VIDEOS!!
 
-1. Sign in to the AWS Console
-2. Navigate to **Amazon Bedrock**
-3. Switch to **US West (Oregon) us-west-2** region
-4. Click **Model access** in the left sidebar
-5. Click **Manage model access**
-6. Find the **Amazon** section
-7. Check the box for **Amazon Nova Pro**
-8. Click **Request model access**
-9. Wait for approval (usually instant)
+Our agents use Amazon's Nova Pro model for improved reliability. You no longer need to request access to it in the Bedrock console, so there is nothing to set up in this step. If you get rate limit or quota errors, see question 42 in the [FAQ](https://edwarddonner.com/faq/).
 
-**Note**: The agents will use this model cross-region from your deployment region.
+**Note**: The agents will use this model in us-west-2, whichever region you deploy to. If you picked a different Bedrock region in Guide 4, you can use it here too, with the matching model name. Leave out the `bedrock/` at the start, because the agents add it: for example, `eu.amazon.nova-pro-v1:0` with `eu-central-1`.
 
 ## Step 1: Configure Environment Variables
 
@@ -541,7 +533,7 @@ Expected monthly cost for development: $30-50.
 
 If agents time out:
 1. Check Lambda function timeout settings (should be 60s for agents, 300s for planner)
-2. Verify Bedrock model access in us-west-2
+2. Check your Bedrock quota for Nova Pro (see Step 0)
 3. Check CloudWatch logs for specific errors
 
 ### Database Connection Failed
@@ -568,7 +560,7 @@ If you see rate limit errors:
 ### Wrong Model Errors
 
 If you see model not found errors:
-1. Verify Bedrock model access in us-west-2
+1. Check that the prefix of the model name (`us.`, `eu.` or `apac.`) matches BEDROCK_REGION
 2. Check BEDROCK_MODEL_ID environment variable
 3. Ensure using `us.amazon.nova-pro-v1:0` format
 

@@ -8,7 +8,6 @@ Before starting, ensure you have:
 1. Completed Guides 1-3 (SageMaker, S3 Vectors, and Ingest Pipeline deployed)
 2. Docker Desktop installed and running
 3. AWS CLI configured with your credentials
-4. Access to AWS Bedrock OpenAI OSS models (see Step 0 below)
 
 ## REMINDER - MAJOR TIP!!
 
@@ -20,12 +19,14 @@ After answering questions, say exactly which guide you're on and any issues. Be 
 
 ## What You'll Deploy
 
-<span style="color:red">IMPORTANT: MAJOR CHANGE:</span> The researcher deployment now uses AWS Lambda with a public Function URL instead of App Runner. This PR keeps the existing guide intact and adds only this clarification. See `terraform/4_researcher/main.tf`, `backend/researcher/deploy.py`, `backend/researcher/Dockerfile`, `backend/researcher/mcp_servers.py`, and `backend/researcher/server.py` for the focused implementation changes.
+<span style="color:red">IMPORTANT: CHANGED SINCE THE VIDEOS:</span> The Researcher now runs on AWS Lambda with a public Function URL, instead of App Runner. This changes some of the steps:
+- The default model is now Amazon Nova Pro, and you choose the model in `terraform.tfvars` (Step 0)
+- `uv run deploy.py` now does the whole deployment (Step 2)
+- Step 3 is now a quick check, because there is no App Runner service to create
 
-
-The Researcher service is an AWS App Runner application that:
+The Researcher service is an AWS Lambda function, packaged as a Docker container, that:
 - Uses the OpenAI Agents SDK for agent orchestration and tracing
-- Uses AWS Bedrock with OpenAI's OSS 120B model for AI capabilities
+- Uses AWS Bedrock with the Amazon Nova Pro model for AI capabilities
 - Employs a Playwright MCP (Model Context Protocol) server for web browsing and data retrieval
 - Automatically calls your ingest pipeline to store research in S3 Vectors
 - Provides a REST API for generating financial analysis on demand
@@ -34,10 +35,10 @@ Here's how it fits into the Alex architecture:
 
 ```mermaid
 graph LR
-    User[User] -->|Research Request| AR[App Runner<br/>Researcher]
+    User[User] -->|Research Request| AR[Lambda<br/>Researcher]
     Schedule[EventBridge<br/>Every 2hrs] -->|Trigger| SchedLambda[Lambda<br/>Scheduler]
     SchedLambda -->|Auto Research| AR
-    AR -->|Generate Analysis| Bedrock[AWS Bedrock<br/>OSS 120B<br/>us-west-2]
+    AR -->|Generate Analysis| Bedrock[AWS Bedrock<br/>Nova Pro<br/>us-west-2]
     AR -->|Store Research| API[API Gateway]
     API -->|Process| Lambda[Lambda<br/>Ingest]
     Lambda -->|Embeddings| SM[SageMaker<br/>all-MiniLM-L6-v2]
@@ -51,37 +52,13 @@ graph LR
     style SchedLambda fill:#FF9900
 ```
 
-## Step 0: Request Access to Bedrock Models
+## Step 0: Choose Your Bedrock Model
 
-The Researcher uses AWS Bedrock with OpenAI's open-source OSS 120B model. You need to request access to this model first.
-
-### Request Model Access - these instructions are for OSS models, but you can also use Nova in us-east-1 or in your region (cheaper and easier)
-
-1. Sign in to the AWS Console
-2. Navigate to **Amazon Bedrock** service
-3. Switch to the **US West (Oregon) us-west-2** region (top right corner)
-4. In the left sidebar, click **Model access**
-5. Click **Manage model access** or **Modify model access**
-6. Find the **OpenAI** section
-7. Check the boxes for:
-   - **gpt-oss-120b** (OpenAI GPT OSS 120B)
-   - **gpt-oss-20b** (OpenAI GPT OSS 20B) - optional, smaller model
-8. Click **Request model access** at the bottom
-9. Wait for approval (usually instant for these models)
-10. As an alternative - request access to the Amazon Nova models in your region or in us-east-1
-
-**Important Notes:**
-- ⚠️ The OSS models are ONLY available in **us-west-2** region
-- ✅ Your App Runner service can be in any region (e.g., us-east-1) and will connect cross-region to us-west-2
-- The OSS models are open-weight models from OpenAI, not the commercial GPT models
-- No API key is required for Bedrock - AWS IAM handles authentication
-- The researcher requires an OpenAI API key for the OpenAI Agents SDK's tracing functionality (to monitor and debug agent execution)
-
-## Extra part of Step 0: IMPORTANT - ADDED SINCE THE VIDEOS!!
-
-### Choose your model
+### IMPORTANT - CHANGED SINCE THE VIDEOS!!
 
 With many thanks to Student Marcin B. for this crucial extra step.
+
+You no longer need to request access to models in the Bedrock console. If you get rate limit or quota errors, see question 42 in the [FAQ](https://edwarddonner.com/faq/).
 
 The Researcher's Bedrock region and model used to be set in `backend/researcher/server.py`. They are now set in `terraform/4_researcher/terraform.tfvars`, the file you create in Step 1. You don't need to edit `server.py`.
 
@@ -92,7 +69,7 @@ bedrock_region = "us-west-2"
 researcher_model = "bedrock/us.amazon.nova-pro-v1:0"
 ```
 
-You can keep these values whichever AWS region you deploy to. You only need access to the OpenAI OSS models if you choose gpt-oss-120b.
+You can keep these values whichever AWS region you deploy to.
 
 To use a different model, set both values:
 
@@ -107,11 +84,16 @@ If you have already deployed the researcher, run `terraform apply` in `terraform
 
 Note that nova-lite is not an acceptable choice as it doesn't support tool calling / MCP. Thank you Yuelin L!
 
-## Step 1: Deploy the Infrastructure
+**API keys:**
+- No API key is required for Bedrock - AWS IAM handles authentication
+- The researcher requires an OpenAI API key for the OpenAI Agents SDK's tracing functionality (to monitor and debug agent execution)
 
-First, ensure you have your OpenAI API key and the values from Part 3 in your `.env` file.
+## Step 1: Configure the Infrastructure
+
+First, ensure you have your OpenAI API key and the values from Parts 1 and 3 in your `.env` file.
 
 Open the `.env` file in your project root using Cursor's file explorer and verify you have these values:
+- `DEFAULT_AWS_REGION` - From Part 1
 - `OPENAI_API_KEY` - Your OpenAI API key (required for agent tracing)
 - `ALEX_API_ENDPOINT` - From Part 3
 - `ALEX_API_KEY` - From Part 3
@@ -121,7 +103,7 @@ If you haven't added your OpenAI API key yet, add this line to the `.env` file:
 OPENAI_API_KEY=sk-...  # Your actual OpenAI API key (required for agent tracing)
 ```
 
-Now set up the initial infrastructure:
+Now create your Terraform variables file:
 
 ```bash
 # Navigate to the terraform/4_researcher directory
@@ -131,7 +113,7 @@ cp terraform.tfvars.example terraform.tfvars
 
 Edit `terraform.tfvars` and update with your values from the `.env` file:
 ```hcl
-aws_region = "us-east-1"  # Your AWS region
+aws_region = "us-east-1"  # Your AWS region (the same as DEFAULT_AWS_REGION in .env)
 openai_api_key = "sk-..."  # Your OpenAI API key
 alex_api_endpoint = "https://xxxxxxxxxx.execute-api.us-east-1.amazonaws.com/prod/ingest"  # From Part 3
 alex_api_key = "your-api-key-here"  # From Part 3
@@ -140,75 +122,53 @@ bedrock_region = "us-west-2"  # Region for Bedrock model calls (see Step 0)
 researcher_model = "bedrock/us.amazon.nova-pro-v1:0"  # Amazon Nova Pro (see Step 0)
 ```
 
-Deploy the ECR repository and IAM roles first.
-
-Mac/Linux:
+Then initialize Terraform:
 
 ```bash
-# Initialize Terraform (creates local state file)
+# In the terraform/4_researcher directory (creates local state file)
 terraform init
-
-# Deploy only the ECR repository and IAM roles (not App Runner yet)
-terraform apply -target=aws_ecr_repository.researcher -target=aws_iam_role.app_runner_role
 ```
-
-PC:
-
-```powershell
-# Initialize Terraform (creates local state file)
-terraform init
-
-# Deploy only the ECR repository and IAM roles (not App Runner yet)
-terraform apply -target="aws_ecr_repository.researcher" -target="aws_iam_role.app_runner_role"
-```
-
-
-Type `yes` when prompted. This creates:
-- ECR repository for your Docker images
-- IAM roles with proper permissions for App Runner
-
-Save the ECR repository URL shown in the output - you'll need it in Step 2.
 
 ## Step 2: Build and Deploy the Researcher
 
-Now we'll build the Docker container and deploy it to App Runner.
+Make sure Docker Desktop is running. This script builds the Docker container and deploys it to Lambda:
 
 ```bash
 # Navigate to the backend/researcher directory
 uv run deploy.py
 ```
 
-This script will:
-1. Build a Docker image (with `--platform linux/amd64` for compatibility)
-2. Push it to your ECR repository
-3. Trigger an App Runner deployment
-4. Wait for the deployment to complete (3-5 minutes)
-5. Display your service URL when ready
+The script will:
+1. Create an ECR repository for your Docker images
+2. Build a Docker image (with `--platform linux/amd64` for compatibility)
+3. Push it to your ECR repository
+4. Run `terraform apply` to create the Lambda function, its IAM role and its public Function URL
+5. Wait for the Lambda function to be ready
+6. Display your service URL
+
+The script approves the Terraform changes for you, so you won't be asked to type `yes`. The first build takes longer, because it installs the Chromium browser.
 
 **Important Note for Apple Silicon Mac Users:**
-The deployment script automatically builds for `linux/amd64` architecture to ensure compatibility with AWS App Runner. This is why you'll see "Building Docker image for linux/amd64..." in the output.
+The deployment script automatically builds for `linux/amd64`, because the Lambda function uses the x86_64 architecture. This is why you'll see "Building Docker image for linux/amd64..." in the output.
 
-When the Docker image push completes, you'll see:
+When the deployment completes, you'll see:
 ```
-✅ Docker image pushed successfully!
+✅ Lambda is active.
+
+🚀 Your service is available at:
+   https://xxxxxxxxxx.lambda-url.us-east-1.on.aws/
 ```
 
-## Step 3: Create the App Runner Service
+If you change any code in `backend/researcher`, run this script again to redeploy.
 
-Now that your Docker image is in ECR, create the App Runner service:
+## Step 3: Check the Deployment
+
+The script in Step 2 has already created everything. You can see your service URL at any time:
 
 ```bash
-# Navigate back to the terraform/4_researcher directory
-# Deploy the complete infrastructure including App Runner
-terraform apply
+# Navigate to the terraform/4_researcher directory
+terraform output researcher_url
 ```
-
-Type `yes` when prompted. This will:
-- Create the App Runner service using your Docker image
-- Configure environment variables for the service
-- Set up the optional EventBridge scheduler (if enabled)
-
-The App Runner service creation takes 3-5 minutes. When complete, you'll see the service URL in the output.
 
 ## Step 4: Test the Complete System
 
@@ -235,7 +195,7 @@ uv run test_research.py
 ```
 
 This script will:
-1. Find your App Runner service URL automatically
+1. Find your service URL automatically
 2. Check that the service is healthy
 3. Generate research on a trending topic (default)
 4. Display the results
@@ -279,7 +239,7 @@ Now that your service is deployed and tested, let's explore its capabilities.
 
 ### Test Health Check
 
-Verify the service is healthy:
+Verify the service is healthy. Replace `YOUR_SERVICE_URL` with the address from `terraform output researcher_url`, without the `https://` and the final slash:
 
 **Mac/Linux:**
 ```bash
@@ -291,13 +251,13 @@ curl https://YOUR_SERVICE_URL/health
 Invoke-WebRequest -Uri "https://YOUR_SERVICE_URL/health" | ConvertFrom-Json
 ```
 
-You should see:
+The response includes the model in use:
 ```json
 {
   "service": "Alex Researcher",
   "status": "healthy",
   "alex_api_configured": true,
-  "timestamp": "2025-..."
+  "bedrock_model": "bedrock/us.amazon.nova-pro-v1:0"
 }
 ```
 
@@ -353,9 +313,9 @@ terraform apply
 
 Type `yes` when prompted. You'll see:
 - New resources being created (Lambda function and EventBridge schedule)
-- Output showing `scheduler_status = "ENABLED - Running every 2 hours"`
+- Output showing `scheduler_status = "Enabled - Running every 2 hours"`
 
-**Note:** The scheduler uses a small Lambda function to call your App Runner endpoint. This is necessary because App Runner endpoints can take 30-60 seconds to complete research, but EventBridge API Destinations have a 5-second timeout limit.
+**Note:** The scheduler uses a second, small Lambda function to call your Researcher's URL. This is necessary because the research can take 30-60 seconds, but EventBridge API Destinations have a 5-second timeout limit.
 
 ### Verify Scheduler Status
 
@@ -367,16 +327,16 @@ terraform output scheduler_status
 
 ### Monitor Automated Research
 
-The scheduler will call your `/research/auto` endpoint every 2 hours. You can:
+The scheduler will call your `/research` endpoint every 2 hours. You can:
 
-1. Check Lambda logs to see when the scheduler runs:
+1. Check the scheduler's logs to see when it runs:
 ```bash
-aws logs tail /aws/lambda/alex-research-scheduler --follow --region us-east-1
+aws logs tail /aws/lambda/alex-researcher-scheduler --follow --region us-east-1
 ```
 
-2. Check App Runner logs to see the actual research being performed:
+2. Check the Researcher's logs to see the actual research being performed:
 ```bash
-aws logs tail /aws/apprunner/alex-researcher/*/application --follow --region us-east-1
+aws logs tail /aws/lambda/alex-researcher --follow --region us-east-1
 ```
 
 3. Search your S3 Vectors database to see the accumulated research:
@@ -405,35 +365,33 @@ This will remove the scheduler but keep all your other services running.
 
 ## Troubleshooting
 
-### "Service creation failed"
-- Check that your ECR repository exists: `aws ecr describe-repositories`
+### The deployment fails
 - Ensure Docker is running
 - Verify your AWS credentials are configured
+- Ensure you have run `terraform init` in `terraform/4_researcher`
+- Check that your ECR repository exists: `aws ecr describe-repositories`
 
-### "Deployment stuck in OPERATION_IN_PROGRESS"
-- This is normal for the first deployment (can take 5-10 minutes)
-- Check CloudWatch logs in AWS Console > App Runner > Your service > Logs
+### "Health check failed" with "Read timed out"
+- The first request after a deployment or a quiet period has to start the Lambda function, which can take longer than the test script's 10 second limit
+- Run `uv run test_research.py` again
 
-### "Exit code 255" or service won't start
-- This usually means the Docker image wasn't built for the right architecture
-- Ensure the deploy script uses `--platform linux/amd64`
-- Rebuild and redeploy
+### The service won't start
+- Check the logs: `aws logs tail /aws/lambda/alex-researcher --since 10m`
+- Check that the function is active: `aws lambda get-function --function-name alex-researcher --query Configuration.State`
+- The Docker image must be built for `linux/amd64`. Run `uv run deploy.py` to rebuild and redeploy
 
-### "Connection refused" when calling the service
-- Ensure the service status is "RUNNING"
-- Check that you're using HTTPS (not HTTP)
-- Verify the service URL is correct
+### The research request times out
+- The agent may be browsing several web pages. The test script waits for 3 minutes, and the Lambda function stops after 5 minutes
+- Check the logs to see how far it got: `aws logs tail /aws/lambda/alex-researcher --since 10m`
 
-### "504 Gateway Timeout" errors
-- The agent may be taking too long (>30 seconds)
-- This is normal if the agent is browsing multiple web pages
-- The research should still complete and be stored
+### "bedrock does not support parameters: ['tools']"
+- The model in `researcher_model` isn't recognized as one that can call tools, which the Researcher needs
+- Use a model from the table in Step 0, then run `terraform apply` in `terraform/4_researcher`
 
-### "Invalid model identifier" or Bedrock errors
-- Ensure you've requested access to the OpenAI OSS models in us-west-2 (see Step 0)
+### "Invalid model identifier" or other Bedrock errors
+- Check that `researcher_model` and `bedrock_region` in `terraform.tfvars` match a row of the table in Step 0
 - Check that your IAM role has Bedrock permissions (should be added by Terraform)
-- The models are ONLY available in us-west-2 but can be accessed from any region
-- Verify model access: Go to Bedrock console → Model access → Check status
+- For rate limit or quota errors, see question 42 in the [FAQ](https://edwarddonner.com/faq/)
 
 ## Clean Up (Optional)
 
@@ -480,7 +438,7 @@ OPENAI_API_KEY=sk-...
 ## What's Next?
 
 Congratulations! You now have a complete AI research pipeline:
-1. **Researcher Agent** (App Runner) - Generates investment analysis using Bedrock OSS models in us-west-2
+1. **Researcher Agent** (Lambda) - Generates investment analysis using Amazon Nova Pro on Bedrock
 2. **Ingest Pipeline** (Lambda) - Processes and stores documents
 3. **Vector Database** (S3 Vectors) - Cost-effective semantic search
 4. **Embedding Model** (SageMaker) - Creates semantic representations

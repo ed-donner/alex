@@ -31,6 +31,9 @@ app = FastAPI(title="Alex Researcher Service")
 
 MCP_LOGGING_ENABLED = os.getenv("MCP_LOGGING") == "True"
 
+# Set by Terraform: change researcher_model in terraform/4_researcher/terraform.tfvars
+RESEARCHER_MODEL = os.getenv("RESEARCHER_MODEL", "bedrock/us.amazon.nova-pro-v1:0")
+
 
 def _trim_for_log(value: Any, max_length: int = 1500) -> str:
     text = str(value)
@@ -83,15 +86,12 @@ async def run_research_agent(topic: str = None) -> str:
     os.environ["AWS_REGION_NAME"] = region
     os.environ["AWS_REGION"] = region
     os.environ["AWS_DEFAULT_REGION"] = region
-    model_name = os.environ.get(
-        "RESEARCHER_MODEL", "bedrock/converse/openai.gpt-oss-120b-1:0"
-    )
-    model = LitellmModel(model=model_name)
+    model = LitellmModel(model=RESEARCHER_MODEL)
 
     if MCP_LOGGING_ENABLED:
         logger.info(
             "Research agent runtime model=%s aws_region=%s aws_default_region=%s aws_region_name=%s playwright_logging=%s",
-            model_name,
+            RESEARCHER_MODEL,
             os.environ.get("AWS_REGION"),
             os.environ.get("AWS_DEFAULT_REGION"),
             os.environ.get("AWS_REGION_NAME"),
@@ -207,7 +207,7 @@ async def health():
         "timestamp": datetime.now(UTC).isoformat(),
         "debug_container": container_indicators,
         "aws_region": os.environ.get("AWS_DEFAULT_REGION", "not set"),
-        "bedrock_model": "bedrock/amazon.nova-pro-v1:0",
+        "bedrock_model": RESEARCHER_MODEL,
         "mcp_logging_enabled": MCP_LOGGING_ENABLED,
     }
 
@@ -219,7 +219,6 @@ async def test_bedrock():
         import boto3
 
         region = os.environ.get("BEDROCK_REGION", "us-west-2")
-        model_id = os.environ.get("RESEARCHER_MODEL", "bedrock/converse/openai.gpt-oss-120b-1:0")
 
         os.environ["AWS_REGION_NAME"] = region
         os.environ["AWS_REGION"] = region
@@ -239,7 +238,7 @@ async def test_bedrock():
         except Exception as list_error:
             openai_models = f"Error listing: {str(list_error)}"
 
-        model = LitellmModel(model=model_id)
+        model = LitellmModel(model=RESEARCHER_MODEL)
 
         agent = Agent(
             name="Test Agent",

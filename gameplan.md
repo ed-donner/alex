@@ -115,7 +115,7 @@ alex/
   - Use AWS Bedrock with Nova Pro model
   - Integrate Playwright MCP server for web browsing
   - Set up EventBridge scheduler (optional)
-  - **IMPORTANT**: Update `backend/researcher/server.py` with your region and model
+  - **IMPORTANT**: Set `bedrock_region` and `researcher_model` in `terraform/4_researcher/terraform.tfvars` (no longer in `server.py`)
 
 ### Week 4: Portfolio Management Platform
 
@@ -542,7 +542,7 @@ cd terraform/2_sagemaker && terraform destroy
 - `terraform/*/terraform.tfvars` - Each terraform directory (copy from .example)
 
 ### Code Students May Need to Update
-- `backend/researcher/server.py` - Region and model configuration (Guide 4) - but this should come from variables and shouldn't need code changes
+- `terraform/4_researcher/terraform.tfvars` - The researcher's Bedrock region and model (Guide 4); `backend/researcher/server.py` reads them from environment variables and doesn't need code changes
 - Agent templates in `backend/*/templates.py` - For customization
 - Frontend pages for UI modifications
 

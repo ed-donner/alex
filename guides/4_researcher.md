@@ -79,35 +79,32 @@ The Researcher uses AWS Bedrock with OpenAI's open-source OSS 120B model. You ne
 
 ## Extra part of Step 0: IMPORTANT - ADDED SINCE THE VIDEOS!!
 
-### Update server.py with your model
+### Choose your model
 
 With many thanks to Student Marcin B. for this crucial extra step.
 
-In future labs, we will make this more configurable. But for this step, the Researcher Agent has some variables hard-coded which you will need to change.
+The Researcher's Bedrock region and model used to be set in `backend/researcher/server.py`. They are now set in `terraform/4_researcher/terraform.tfvars`, the file you create in Step 1. You don't need to edit `server.py`.
 
-Please look at the file `backend/researcher/server.py`
+The default is Amazon Nova Pro:
 
-You should see this section:
-
-```python
-    # Please override these variables with the region you are using
-    # Other choices: us-west-2 (for OpenAI OSS models) and eu-central-1
-    REGION = "us-east-1"
-    os.environ["AWS_REGION_NAME"] = REGION  # LiteLLM's preferred variable
-    os.environ["AWS_REGION"] = REGION  # Boto3 standard
-    os.environ["AWS_DEFAULT_REGION"] = REGION  # Fallback
-
-    # Please override this variable with the model you are using
-    # Common choices: bedrock/eu.amazon.nova-pro-v1:0 for EU and bedrock/us.amazon.nova-pro-v1:0 for US
-    # or bedrock/amazon.nova-pro-v1:0 if you are not using inference profiles
-    # bedrock/openai.gpt-oss-120b-1:0 for OpenAI OSS models
-    # bedrock/converse/us.anthropic.claude-sonnet-4-20250514-v1:0 for Claude Sonnet 4
-    # NOTE that nova-pro is needed to support tools and MCP servers; nova-lite is not enough - thank you Yuelin L.!
-    MODEL = "bedrock/us.amazon.nova-pro-v1:0"
-    model = LitellmModel(model=MODEL)
+```hcl
+bedrock_region = "us-west-2"
+researcher_model = "bedrock/us.amazon.nova-pro-v1:0"
 ```
 
-Please update the value of REGION and MODEL to reflect the model you have access to. See the examples given for possible values.  
+You can keep these values whichever AWS region you deploy to. You only need access to the OpenAI OSS models if you choose gpt-oss-120b.
+
+To use a different model, set both values:
+
+| Model | `researcher_model` | `bedrock_region` |
+|---|---|---|
+| Nova Pro, US | `bedrock/us.amazon.nova-pro-v1:0` | A US region, such as `us-west-2` or `us-east-1` |
+| Nova Pro, EU | `bedrock/eu.amazon.nova-pro-v1:0` | An EU region, such as `eu-central-1` |
+| Nova Pro, Asia Pacific | `bedrock/apac.amazon.nova-pro-v1:0` | An Asia Pacific region, such as `ap-south-1` |
+| OpenAI gpt-oss-120b | `bedrock/converse/openai.gpt-oss-120b-1:0` | `us-west-2` |
+
+If you have already deployed the researcher, run `terraform apply` in `terraform/4_researcher` after changing these values. You don't need to rebuild the Docker image.
+
 Note that nova-lite is not an acceptable choice as it doesn't support tool calling / MCP. Thank you Yuelin L!
 
 ## Step 1: Deploy the Infrastructure
@@ -139,6 +136,8 @@ openai_api_key = "sk-..."  # Your OpenAI API key
 alex_api_endpoint = "https://xxxxxxxxxx.execute-api.us-east-1.amazonaws.com/prod/ingest"  # From Part 3
 alex_api_key = "your-api-key-here"  # From Part 3
 scheduler_enabled = false  # Keep false for now
+bedrock_region = "us-west-2"  # Region for Bedrock model calls (see Step 0)
+researcher_model = "bedrock/us.amazon.nova-pro-v1:0"  # Amazon Nova Pro (see Step 0)
 ```
 
 Deploy the ECR repository and IAM roles first.

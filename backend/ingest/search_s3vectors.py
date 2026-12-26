@@ -26,13 +26,9 @@ def get_embedding(text):
     )
     
     result = json.loads(response['Body'].read().decode())
-    # HuggingFace returns nested array [[[embedding]]], extract the actual embedding
-    if isinstance(result, list) and len(result) > 0:
-        if isinstance(result[0], list) and len(result[0]) > 0:
-            if isinstance(result[0][0], list):
-                return result[0][0]  # Extract from [[[embedding]]]
-            return result[0]  # Extract from [[embedding]]
-    return result  # Return as-is if not nested
+    # The endpoint returns one vector per token. This model's embedding is the average of them
+    token_vectors = result[0]
+    return [sum(values) / len(values) for values in zip(*token_vectors)]
 
 
 def lambda_handler(event, context):

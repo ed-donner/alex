@@ -48,8 +48,9 @@ def delete_all_vectors():
         )
         
         result = json.loads(response['Body'].read().decode())
-        # Extract from nested array [[[embedding]]]
-        dummy_vector = result[0][0]
+        # The endpoint returns one vector per token. This model's embedding is the average of them
+        token_vectors = result[0]
+        dummy_vector = [sum(values) / len(values) for values in zip(*token_vectors)]
         
         # S3 Vectors limits topK to 30, so we need to loop
         all_vectors = []

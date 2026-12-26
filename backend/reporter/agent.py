@@ -146,11 +146,9 @@ async def get_market_insights(
         )
 
         result = json.loads(response["Body"].read().decode())
-        # Extract embedding (handle nested arrays)
-        if isinstance(result, list) and result:
-            embedding = result[0][0] if isinstance(result[0], list) else result[0]
-        else:
-            embedding = result
+        # The endpoint returns one vector per token. This model's embedding is the average of them
+        token_vectors = result[0]
+        embedding = [sum(values) / len(values) for values in zip(*token_vectors)]
 
         # Search vectors
         s3v = boto3.client("s3vectors", region_name=sagemaker_region)

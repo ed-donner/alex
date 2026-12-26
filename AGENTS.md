@@ -543,6 +543,8 @@ cd terraform/3_ingestion && terraform destroy
 cd terraform/2_sagemaker && terraform destroy
 ```
 
+The vector bucket and its index were created by hand in Guide 3, and Terraform doesn't remove them. The commands to delete them are in the Clean Up section of `guides/3_ingest.md`.
+
 ---
 
 ## Key Files Students Modify

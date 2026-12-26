@@ -250,11 +250,22 @@ In [Guide 4](4_researcher.md), we'll deploy the Alex Researcher Agent that uses 
 
 ## Clean Up (Optional)
 
-If you want to destroy the infrastructure to avoid costs:
+The later guides use the resources from this guide. Only do this if you're completely done with the project.
+
+First, destroy the resources that Terraform created in this guide:
 
 ```bash
-# From the terraform directory
+cd terraform/3_ingestion
 terraform destroy
 ```
 
-**Note**: This will destroy ALL resources including your SageMaker endpoint. Only do this if you're completely done with the project.
+Next, delete the vector index and the vector bucket. You created these by hand in Step 1, and Terraform doesn't remove them. Replace `YOUR_ACCOUNT_ID` with your account ID:
+
+```bash
+aws s3vectors delete-index --vector-bucket-name alex-vectors-YOUR_ACCOUNT_ID --index-name financial-research
+aws s3vectors delete-vector-bucket --vector-bucket-name alex-vectors-YOUR_ACCOUNT_ID
+```
+
+This permanently deletes all the research that Alex has stored.
+
+The SageMaker endpoint is separate. To remove it, see Clean Up in [Guide 2](2_sagemaker.md).

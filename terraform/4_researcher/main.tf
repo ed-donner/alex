@@ -37,6 +37,28 @@ resource "aws_ecr_repository" "researcher" {
   }
 }
 
+# Each deployment pushes a new image. Keep only the latest 3
+resource "aws_ecr_lifecycle_policy" "researcher" {
+  repository = aws_ecr_repository.researcher.name
+
+  policy = jsonencode({
+    rules = [
+      {
+        rulePriority = 1
+        description  = "Keep the latest 3 images"
+        selection = {
+          tagStatus   = "any"
+          countType   = "imageCountMoreThan"
+          countNumber = 3
+        }
+        action = {
+          type = "expire"
+        }
+      }
+    ]
+  })
+}
+
 # Allow Lambda to pull images from ECR
 resource "aws_ecr_repository_policy" "researcher_lambda_access" {
   repository = aws_ecr_repository.researcher.name

@@ -39,6 +39,9 @@ Since S3 Vectors uses a different namespace than regular S3, we'll create it via
    - Index name: `financial-research`
    - Dimension: `384`
    - Distance metric: `Cosine`
+   - Under **Non-filterable metadata**, click **"Add key"** and enter `text`
+
+   This section is changed due to a size limit that the video doesn't mention. S3 Vectors allows only 2 KB for each piece of filterable metadata, and longer research doesn't fit. This setting can't be added after the index is created.
 6. Click **"Create vector index"**
 
 ## Step 2: Prepare the Lambda Deployment Package
@@ -153,14 +156,32 @@ You should see the three documents (Tesla, Amazon, NVIDIA) that were just ingest
 
 ### Optional: Test via API Gateway
 
-You can also test the API Gateway endpoint directly:
+You can also test the API Gateway endpoint directly. First load your `.env` file into the terminal, then send a document.
+
+On a Mac or Linux, from the `backend/ingest` directory:
 
 ```bash
-# Get your API key from .env or Terraform output
+# Load environment variables from the .env file in the project root
+set -a
+source ../../.env
+set +a
+
 curl -X POST $ALEX_API_ENDPOINT \
   -H "x-api-key: $ALEX_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"text": "Test document via API", "metadata": {"source": "api_test"}}'
+```
+
+On a PC in PowerShell, from the `backend/ingest` directory:
+
+```powershell
+# Load environment variables from the .env file in the project root
+Get-Content ../../.env | Where-Object { $_ -match '^[^#].*=' } | ForEach-Object {
+    $name, $value = $_.split('=', 2)
+    Set-Item -Path "env:$name" -Value $value
+}
+
+Invoke-RestMethod -Method Post -Uri $env:ALEX_API_ENDPOINT -Headers @{ "x-api-key" = $env:ALEX_API_KEY } -ContentType "application/json" -Body '{"text": "Test document via API", "metadata": {"source": "api_test"}}'
 ```
 
 You should see:
@@ -198,6 +219,10 @@ graph LR
 ### "AccessDenied" errors
 - Make sure your IAM user has S3 and S3 Vectors permissions
 - The Lambda role needs `s3vectors:*` permissions
+
+### "Filterable metadata" size errors
+- The index was created without `text` as a non-filterable metadata key, and the document is longer than 2 KB
+- Delete the `financial-research` index and create it again as in Step 1, then run `uv run test_ingest_s3vectors.py` again. This removes the documents you've stored so far
 
 ### S3 Vectors Command Not Found
 - Ensure you have the latest AWS CLI version

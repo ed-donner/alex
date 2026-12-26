@@ -100,8 +100,8 @@ def test_research(topic=None):
         print(result)
         print("=" * 60)
 
-        print("\n✅ The research has been automatically stored in your knowledge base.")
-        print("   To verify, run:")
+        print("\nThe agent was asked to store this research in your knowledge base.")
+        print("   To check that it's there, run:")
         print("     cd ../ingest")
         print("     uv run test_search_s3vectors.py")
 

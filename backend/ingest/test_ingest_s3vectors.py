@@ -33,7 +33,8 @@ def get_embedding(text):
     response = sagemaker_runtime.invoke_endpoint(
         EndpointName=SAGEMAKER_ENDPOINT,
         ContentType='application/json',
-        Body=json.dumps({'inputs': text})
+        # The model reads at most 512 tokens. Truncation stops longer text from causing an error
+        Body=json.dumps({'inputs': text, 'parameters': {'truncation': True}})
     )
     
     result = json.loads(response['Body'].read().decode())

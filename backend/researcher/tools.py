@@ -28,7 +28,8 @@ def _ingest(document: Dict[str, Any]) -> Dict[str, Any]:
 
 @retry(
     stop=stop_after_attempt(3),
-    wait=wait_exponential(multiplier=1, min=1, max=10)
+    wait=wait_exponential(multiplier=1, min=1, max=10),
+    reraise=True,
 )
 def ingest_with_retries(document: Dict[str, Any]) -> Dict[str, Any]:
     """Ingest with retry logic for SageMaker cold starts."""
@@ -69,6 +70,7 @@ def ingest_financial_document(topic: str, analysis: str) -> Dict[str, Any]:
             "message": f"Successfully ingested analysis for {topic}"
         }
     except Exception as e:
+        print(f"Ingest failed: {e}")
         return {
             "success": False,
             "error": str(e)

@@ -440,6 +440,16 @@ The most common issues relate to AWS region choices! Check environment variables
 2. For env vars: Verify in Lambda console or `terraform.tfvars`
 3. For permissions: Check IAM role policy in terraform
 
+### Issue 4a: Long Research Isn't Stored
+
+**Symptoms**: Short documents are stored, longer ones aren't. The logs of `alex-researcher` show "Ingest failed", and the logs of `alex-ingest` show the reason.
+
+**Root Causes**:
+- "The size of tensor a must match the size of tensor b (512)": a clone from before December 2026 doesn't truncate long text for the embedding model. The fix is `git pull`, then `uv run package.py` in `backend/ingest` and `terraform apply` in `terraform/3_ingestion`
+- An error about filterable metadata: the index was created without `text` as a non-filterable metadata key, which limits it to 2 KB. The key can't be added later. The fix is to delete the `financial-research` index and create it again as in Guide 3 Step 1. This removes the stored documents, so ask the student first
+
+The embedding covers only the start of a long document. The whole text is still stored.
+
 ### Issue 5: Aurora Database Connection Fails
 
 **Symptoms**: "Cluster not found", "Secret not found", Data API errors

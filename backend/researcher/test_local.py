@@ -26,7 +26,7 @@ async def test_local():
             agent = Agent(
                 name="Alex Investment Researcher",
                 instructions=get_agent_instructions(),
-                model="gpt-4.1-mini",
+                model="gpt-6-luna",
                 tools=[ingest_financial_document],
                 mcp_servers=[playwright_mcp],
             )

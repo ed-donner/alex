@@ -82,7 +82,7 @@ To use a different model, set both values:
 
 If you have already deployed the researcher, run `terraform apply` in `terraform/4_researcher` after changing these values. You don't need to rebuild the Docker image.
 
-Note that nova-lite is not an acceptable choice as it doesn't support tool calling / MCP. Thank you Yuelin L!
+Nova Lite can call tools, but a student found it wasn't good enough for this agent. Please use a model from the table. Thank you Yuelin L!
 
 **API keys:**
 - No API key is required for Bedrock - AWS IAM handles authentication
@@ -183,7 +183,7 @@ Clear any existing test data:
 uv run cleanup_s3vectors.py
 ```
 
-You should see: "✅ All documents deleted successfully"
+Type `yes` when prompted. You should see the number of vectors deleted, or a message that the database is already empty.
 
 ### 4.2: Generate Research
 
@@ -331,13 +331,13 @@ The scheduler will call your `/research` endpoint every 2 hours. You can:
 
 1. Check the scheduler's logs to see when it runs:
 ```bash
-aws logs tail /aws/lambda/alex-researcher-scheduler --follow --region us-east-1
+aws logs tail /aws/lambda/alex-researcher-scheduler --follow
 ```
 If a run fails, the error is in these logs. It also counts as an error on the function's **Monitor** tab in the Lambda console.
 
 2. Check the Researcher's logs to see the actual research being performed:
 ```bash
-aws logs tail /aws/lambda/alex-researcher --follow --region us-east-1
+aws logs tail /aws/lambda/alex-researcher --follow
 ```
 
 3. Search your S3 Vectors database to see the accumulated research:
@@ -382,7 +382,7 @@ This will remove the scheduler but keep all your other services running.
 - The Docker image must be built for `linux/amd64`. Run `uv run deploy.py` to rebuild and redeploy
 
 ### The research request times out
-- The agent may be browsing several web pages. The test script waits for 3 minutes, and the Lambda function stops after 5 minutes
+- The agent may be browsing several web pages. The test script and the Lambda function both stop after 5 minutes
 - Check the logs to see how far it got: `aws logs tail /aws/lambda/alex-researcher --since 10m`
 
 ### "bedrock does not support parameters: ['tools']"

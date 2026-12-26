@@ -165,7 +165,7 @@ aws sagemaker list-endpoints
 
 This should return an empty list (no error).
 
-## Step 3: Initial Project Setup
+## Step 2: Initial Project Setup
 
 Before moving to the next guide, let's set up your environment files:
 

@@ -273,9 +273,22 @@ Beyond what we've deployed, SageMaker offers:
 
 While your endpoint is running, check its CloudWatch metrics:
 
+**Mac:**
 ```bash
-# View invocation metrics
-aws cloudwatch get-metric-statistics --namespace "AWS/SageMaker" --metric-name "Invocations" --dimensions Name=EndpointName,Value=alex-embedding-endpoint --start-time $(date -u -d '1 hour ago' +%Y-%m-%dT%H:%M:%S) --end-time $(date -u +%Y-%m-%dT%H:%M:%S) --period 300 --statistics Sum --region $(aws configure get region)
+# View invocation metrics for the last hour
+VARIANT=$(aws sagemaker describe-endpoint --endpoint-name alex-embedding-endpoint --query "ProductionVariants[0].VariantName" --output text)
+aws cloudwatch get-metric-statistics --namespace "AWS/SageMaker" --metric-name "Invocations" --dimensions "Name=EndpointName,Value=alex-embedding-endpoint" "Name=VariantName,Value=$VARIANT" --start-time $(date -u -v-1H +%Y-%m-%dT%H:%M:%SZ) --end-time $(date -u +%Y-%m-%dT%H:%M:%SZ) --period 300 --statistics Sum
+```
+
+On Linux, use `date -u -d '1 hour ago'` in place of `date -u -v-1H`.
+
+**Windows PowerShell:**
+```powershell
+# View invocation metrics for the last hour
+$variant = aws sagemaker describe-endpoint --endpoint-name alex-embedding-endpoint --query "ProductionVariants[0].VariantName" --output text
+$end = (Get-Date).ToUniversalTime()
+$start = $end.AddHours(-1)
+aws cloudwatch get-metric-statistics --namespace "AWS/SageMaker" --metric-name "Invocations" --dimensions "Name=EndpointName,Value=alex-embedding-endpoint" "Name=VariantName,Value=$variant" --start-time $start.ToString("yyyy-MM-ddTHH:mm:ssZ") --end-time $end.ToString("yyyy-MM-ddTHH:mm:ssZ") --period 300 --statistics Sum
 ```
 
 This shows how SageMaker automatically tracks model usage - essential for MLOps!

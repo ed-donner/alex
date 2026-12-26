@@ -195,7 +195,7 @@ resource "aws_lambda_function" "scheduler_lambda" {
   source_code_hash = fileexists("${path.module}/../../backend/scheduler/lambda_function.zip") ? filebase64sha256("${path.module}/../../backend/scheduler/lambda_function.zip") : null
   handler       = "lambda_function.handler"
   runtime       = "python3.12"
-  timeout       = 180
+  timeout       = 330 # Longer than the Researcher's 300 seconds
   memory_size   = 256
 
   environment {
@@ -208,6 +208,13 @@ resource "aws_lambda_function" "scheduler_lambda" {
     Project = "alex"
     Part    = "4"
   }
+}
+
+# If the research fails, wait for the next scheduled run instead of retrying
+resource "aws_lambda_function_event_invoke_config" "scheduler_lambda" {
+  count                  = local.scheduler_active ? 1 : 0
+  function_name          = aws_lambda_function.scheduler_lambda[0].function_name
+  maximum_retry_attempts = 0
 }
 
 # IAM role for scheduler Lambda

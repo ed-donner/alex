@@ -189,6 +189,8 @@ You should see:
 {"message": "Document indexed successfully", "document_id": "..."}
 ```
 
+If the request times out, wait a minute and try again. The SageMaker model can take up to 60 seconds to start, and API Gateway stops waiting after 29 seconds.
+
 ## Architecture Overview
 
 ```mermaid

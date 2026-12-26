@@ -78,7 +78,7 @@ graph TB
 - **alex-researcher-scheduler**: Triggers automated research
   - Runtime: Python 3.12
   - Memory: 256MB
-  - Timeout: 180 seconds
+  - Timeout: 330 seconds
 
 ### 4. **Researcher Lambda**
 - **Function**: alex-researcher (App Runner in the videos)

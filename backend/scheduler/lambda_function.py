@@ -22,31 +22,24 @@ def handler(event, context):
     
     url = f"https://{app_runner_url}/research"
     
-    try:
-        # Create POST request with empty JSON body (agent will pick topic)
-        data = json.dumps({}).encode('utf-8')
-        req = urllib.request.Request(
-            url, 
-            data=data,
-            method='POST',
-            headers={'Content-Type': 'application/json'}
-        )
-        
-        with urllib.request.urlopen(req, timeout=180) as response:
-            result = response.read().decode('utf-8')
-            print(f"Research triggered successfully: {result}")
-            return {
-                'statusCode': 200,
-                'body': json.dumps({
-                    'message': 'Research triggered successfully',
-                    'result': result
-                })
-            }
-    except Exception as e:
-        print(f"Error triggering research: {str(e)}")
-        return {
-            'statusCode': 500,
-            'body': json.dumps({
-                'error': str(e)
-            })
-        }
+    # Create POST request with empty JSON body (agent will pick topic)
+    data = json.dumps({}).encode('utf-8')
+    req = urllib.request.Request(
+        url,
+        data=data,
+        method='POST',
+        headers={'Content-Type': 'application/json'}
+    )
+
+    # The Researcher can run for up to 300 seconds. An error here makes this Lambda fail, and AWS records it
+    with urllib.request.urlopen(req, timeout=300) as response:
+        result = response.read().decode('utf-8')
+
+    print(f"Research completed successfully: {result}")
+    return {
+        'statusCode': 200,
+        'body': json.dumps({
+            'message': 'Research completed successfully',
+            'result': result
+        })
+    }

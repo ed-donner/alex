@@ -333,6 +333,7 @@ The scheduler will call your `/research` endpoint every 2 hours. You can:
 ```bash
 aws logs tail /aws/lambda/alex-researcher-scheduler --follow --region us-east-1
 ```
+If a run fails, the error is in these logs. It also counts as an error on the function's **Monitor** tab in the Lambda console.
 
 2. Check the Researcher's logs to see the actual research being performed:
 ```bash

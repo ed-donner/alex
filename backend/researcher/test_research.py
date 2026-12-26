@@ -86,7 +86,7 @@ def test_research(topic=None):
         response = requests.post(
             research_url,
             json=payload,
-            timeout=180  # Give it 3 minutes for research
+            timeout=300  # The Researcher can run for up to 5 minutes
         )
         response.raise_for_status()
 

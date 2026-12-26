@@ -215,6 +215,7 @@ Before writing any code, check these common issues:
 - **Check**: Does `terraform.tfvars` exist? Are all required variables set?
 
 **AWS Region Mismatches**
+- "Cross region ECR image pulls are not allowed" in Guide 2 means an older clone, whose image address was fixed to `us-east-1`. Since December 2026, `terraform/2_sagemaker/main.tf` looks up the address for the student's region. The fix is `git pull`, then `terraform apply` again
 - Bedrock models may only be available in specific regions
 - Nova Pro requires inference profiles
 - The prefix of an inference profile (`us.`, `eu.`, `apac.`) must match the Bedrock region

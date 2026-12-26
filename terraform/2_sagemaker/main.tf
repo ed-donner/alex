@@ -42,13 +42,19 @@ resource "aws_iam_role_policy_attachment" "sagemaker_full_access" {
   policy_arn = "arn:aws:iam::aws:policy/AmazonSageMakerFullAccess"
 }
 
+# Look up the address of AWS's HuggingFace container image for your region
+data "aws_sagemaker_prebuilt_ecr_image" "huggingface" {
+  repository_name = "huggingface-pytorch-inference"
+  image_tag       = "1.13.1-transformers4.26.0-cpu-py39-ubuntu20.04"
+}
+
 # SageMaker Model
 resource "aws_sagemaker_model" "embedding_model" {
   name               = "alex-embedding-model"
   execution_role_arn = aws_iam_role.sagemaker_role.arn
 
   primary_container {
-    image = var.sagemaker_image_uri
+    image = data.aws_sagemaker_prebuilt_ecr_image.huggingface.registry_path
     environment = {
       HF_MODEL_ID = var.embedding_model_name
       HF_TASK     = "feature-extraction"

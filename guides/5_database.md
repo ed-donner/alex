@@ -2,6 +2,8 @@
 
 Welcome to Part 5! We're now entering the second phase of building Alex - transforming it from a research tool into a complete financial planning SaaS platform. In this guide, we'll set up Aurora Serverless v2 PostgreSQL with the Data API and create a reusable database library that all our AI agents will use.
 
+**Before you start:** the database in this guide needs an AWS account on the Paid plan, which is the plan to choose in Week 1 Day 5. If your account is on the Free plan, upgrade it first.
+
 ## REMINDER - MAJOR TIP!!
 
 There's a file `gameplan.md` in the project root that describes the entire Alex project to an AI Agent, so that you can ask questions and get help. There's also an identical `CLAUDE.md` and `AGENTS.md` file. If you need help, simply start your favorite AI Agent, and give it this instruction:

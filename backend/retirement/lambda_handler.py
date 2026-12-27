@@ -28,7 +28,7 @@ except ImportError:
 from src import Database
 
 from templates import RETIREMENT_INSTRUCTIONS
-from agent import create_agent
+from agent import create_agent, get_holdings_without_price
 from observability import observe
 
 logger = logging.getLogger()
@@ -102,9 +102,16 @@ async def run_retirement_agent(job_id: str, portfolio_data: Dict[str, Any]) -> D
                 raise AgentTemporaryError(f"Temporary error: {e}")
             raise  # Re-raise non-retryable errors
         
+        # Tell the user about any holdings that were left out
+        analysis = result.final_output
+        no_price = get_holdings_without_price(portfolio_data)
+        if no_price:
+            logger.warning(f"Retirement: No price for {no_price}, left out of the analysis")
+            analysis = f"**Holdings left out because they have no price:** {', '.join(no_price)}\n\n{analysis}"
+
         # Save the analysis to database
         retirement_payload = {
-            'analysis': result.final_output,
+            'analysis': analysis,
             'generated_at': datetime.utcnow().isoformat(),
             'agent': 'retirement'
         }
@@ -117,7 +124,7 @@ async def run_retirement_agent(job_id: str, portfolio_data: Dict[str, Any]) -> D
         return {
             'success': success,
             'message': 'Retirement analysis completed' if success else 'Analysis completed but failed to save',
-            'final_output': result.final_output
+            'final_output': analysis
         }
 
 def lambda_handler(event, context):

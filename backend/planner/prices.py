@@ -2,7 +2,6 @@ from polygon import RESTClient
 from dotenv import load_dotenv
 import os
 from datetime import datetime
-import random
 from functools import lru_cache
 from datetime import timezone
 
@@ -57,9 +56,7 @@ def get_share_price_polygon(symbol) -> float:
 
 
 def get_share_price(symbol) -> float:
-    if polygon_api_key:
-        try:
-            return get_share_price_polygon(symbol)
-        except Exception as e:
-            print(f"Was not able to use the polygon API due to {e}; using a random number")
-    return float(random.randint(1, 100))
+    """Get the latest price from Polygon, or 0.0 if there isn't one"""
+    if not polygon_api_key:
+        return 0.0
+    return get_share_price_polygon(symbol)

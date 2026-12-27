@@ -6,7 +6,7 @@ import os
 import json
 import logging
 import random
-from typing import Dict, Any
+from typing import Dict, List, Any
 from datetime import datetime
 
 # No tools needed - simplified agent
@@ -15,6 +15,16 @@ from agents.extensions.models.litellm_model import LitellmModel
 logger = logging.getLogger()
 
 # Context removed - no longer needed without tools
+
+
+def get_holdings_without_price(portfolio_data: Dict[str, Any]) -> List[str]:
+    """List the symbols with no price, which are left out of every total."""
+    return sorted({
+        position["symbol"]
+        for account in portfolio_data.get("accounts", [])
+        for position in account.get("positions", [])
+        if not float(position.get("instrument", {}).get("current_price") or 0)
+    })
 
 
 def calculate_portfolio_value(portfolio_data: Dict[str, Any]) -> float:
@@ -28,7 +38,7 @@ def calculate_portfolio_value(portfolio_data: Dict[str, Any]) -> float:
         for position in account.get("positions", []):
             quantity = float(position.get("quantity", 0))
             instrument = position.get("instrument", {})
-            price = float(instrument.get("current_price", 100))
+            price = float(instrument.get("current_price") or 0)
             total_value += quantity * price
 
     return total_value
@@ -51,7 +61,7 @@ def calculate_asset_allocation(portfolio_data: Dict[str, Any]) -> Dict[str, floa
         for position in account.get("positions", []):
             quantity = float(position.get("quantity", 0))
             instrument = position.get("instrument", {})
-            price = float(instrument.get("current_price", 100))
+            price = float(instrument.get("current_price") or 0)
             value = quantity * price
             total_value += value
 

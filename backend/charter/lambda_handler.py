@@ -22,7 +22,7 @@ except ImportError:
 from src import Database
 
 from templates import CHARTER_INSTRUCTIONS
-from agent import create_agent
+from agent import create_agent, get_holdings_without_price
 from observability import observe
 
 logger = logging.getLogger()
@@ -97,6 +97,13 @@ async def run_charter_agent(job_id: str, portfolio_data: Dict[str, Any], db=None
                             chart_copy = {k: v for k, v in chart.items() if k != 'key'}
                             charts_data[chart_key] = chart_copy
                         
+                        # Tell the user about any holdings that were left out
+                        no_price = get_holdings_without_price(portfolio_data)
+                        if no_price:
+                            logger.warning(f"Charter: No price for {no_price}, left out of the charts")
+                            for chart in charts_data.values():
+                                chart['note'] = f"Holdings left out because they have no price: {', '.join(no_price)}"
+
                         logger.info(f"Charter: Created charts_data with keys: {list(charts_data.keys())}")
                         
                         # Save to database

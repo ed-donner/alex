@@ -33,11 +33,10 @@ async def process_instruments(instruments: List[Dict[str, str]]) -> Dict[str, An
     """
     # Run the classification
     logger.info(f"Classifying {len(instruments)} instruments")
-    classifications = await tag_instruments(instruments)
+    classifications, errors = await tag_instruments(instruments)
     
     # Update database with classifications
     updated = []
-    errors = []
     
     for classification in classifications:
         try:
@@ -50,8 +49,9 @@ async def process_instruments(instruments: List[Dict[str, str]]) -> Dict[str, An
             if existing:
                 # Update existing instrument
                 update_data = db_instrument.model_dump()
-                # Remove symbol as it's the key
+                # Remove symbol as it's the key, and the price, which the Planner gets from Polygon
                 del update_data['symbol']
+                del update_data['current_price']
                 
                 rows = db.client.update(
                     'instruments',
@@ -84,7 +84,6 @@ async def process_instruments(instruments: List[Dict[str, str]]) -> Dict[str, An
                 'symbol': c.symbol,
                 'name': c.name,
                 'type': c.instrument_type,
-                'current_price': c.current_price,
                 'asset_class': c.allocation_asset_class.model_dump(),
                 'regions': c.allocation_regions.model_dump(),
                 'sectors': c.allocation_sectors.model_dump()

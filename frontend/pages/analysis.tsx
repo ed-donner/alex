@@ -352,6 +352,7 @@ export default function Analysis() {
           return (
             <div key={key} className="bg-white rounded-lg p-6 border border-gray-200">
               <h3 className="text-xl font-semibold mb-4 text-gray-800">{title}</h3>
+              {chartData.note && <p className="text-sm text-gray-600 mb-4">{chartData.note}</p>}
               <ResponsiveContainer width="100%" height={300}>
                 {chartType === 'pie' || chartType === 'donut' ? (
                   <PieChart>

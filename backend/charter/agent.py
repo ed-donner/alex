@@ -4,13 +4,23 @@ Chart Maker Agent - creates visualization data for portfolio analysis.
 
 import os
 import logging
-from typing import Dict, Any
+from typing import Dict, List, Any
 
 from agents.extensions.models.litellm_model import LitellmModel
 
 from templates import CHARTER_INSTRUCTIONS, create_charter_task
 
 logger = logging.getLogger()
+
+
+def get_holdings_without_price(portfolio_data: Dict[str, Any]) -> List[str]:
+    """List the symbols with no price, which are left out of every total."""
+    return sorted({
+        position["symbol"]
+        for account in portfolio_data.get("accounts", [])
+        for position in account.get("positions", [])
+        if not float(position.get("instrument", {}).get("current_price") or 0)
+    })
 
 
 def analyze_portfolio(portfolio_data: Dict[str, Any]) -> str:
@@ -44,13 +54,9 @@ def analyze_portfolio(portfolio_data: Dict[str, Any]) -> str:
             symbol = position.get("symbol")
             quantity = float(position.get("quantity", 0))
             instrument = position.get("instrument", {})
-            # Handle None or missing current_price
-            current_price = instrument.get("current_price")
-            if current_price is None or current_price == "":
-                price = 1.0  # Default price if not available
-                logger.warning(f"Charter: No price for {symbol}, using default of 1.0")
-            else:
-                price = float(current_price)
+            price = float(instrument.get("current_price") or 0)
+            if not price:
+                continue  # Holdings with no price are left out
             value = quantity * price
 
             position_values[symbol] = position_values.get(symbol, 0) + value
@@ -90,13 +96,9 @@ def analyze_portfolio(portfolio_data: Dict[str, Any]) -> str:
             symbol = position.get("symbol")
             quantity = float(position.get("quantity", 0))
             instrument = position.get("instrument", {})
-            # Handle None or missing current_price
-            current_price = instrument.get("current_price")
-            if current_price is None or current_price == "":
-                price = 1.0  # Default price if not available
-                logger.warning(f"Charter: No price for {symbol}, using default of 1.0")
-            else:
-                price = float(current_price)
+            price = float(instrument.get("current_price") or 0)
+            if not price:
+                continue  # Holdings with no price are left out
             value = quantity * price
             
             # Aggregate asset classes

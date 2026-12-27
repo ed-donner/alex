@@ -166,7 +166,7 @@ def main():
         # Run migrations
         print("\n📝 Running migrations...")
         result = subprocess.run(['uv', 'run', 'run_migrations.py'],
-                                capture_output=True, text=True)
+                                capture_output=True, text=True, encoding="utf-8", errors="replace")
         if result.returncode != 0:
             print("❌ Migration failed!")
             print(result.stderr)
@@ -177,7 +177,7 @@ def main():
     # Load seed data
     print("\n🌱 Loading seed data...")
     result = subprocess.run(['uv', 'run', 'seed_data.py'],
-                            capture_output=True, text=True)
+                            capture_output=True, text=True, encoding="utf-8", errors="replace")
     if result.returncode != 0:
         print("❌ Seed data failed!")
         print(result.stderr)

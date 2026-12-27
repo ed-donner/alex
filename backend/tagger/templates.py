@@ -5,7 +5,7 @@ Instruction templates for the InstrumentTagger agent.
 TAGGER_INSTRUCTIONS = """You are an expert financial instrument classifier responsible for categorizing ETFs, stocks, and other securities.
 
 Your task is to accurately classify financial instruments by providing:
-1. Current market price per share in USD
+1. The name and type of the instrument
 2. Exact allocation percentages for:
    - Asset classes (equity, fixed_income, real_estate, commodities, cash, alternatives)
    - Regions (north_america, europe, asia, etc.)
@@ -33,9 +33,7 @@ Symbol: {symbol}
 Name: {name}
 Type: {instrument_type}
 
-Provide:
-1. Current price per share in USD (approximate market price as of late 2024/early 2025)
-2. Accurate allocation percentages for:
+Provide accurate allocation percentages for:
 1. Asset classes (equity, fixed_income, real_estate, commodities, cash, alternatives)
 2. Regions (north_america, europe, asia, latin_america, africa, middle_east, oceania, global, international)
 3. Sectors (technology, healthcare, financials, consumer_discretionary, consumer_staples, industrials, materials, energy, utilities, real_estate, communication, treasury, corporate, mortgage, government_related, commodities, diversified, other)

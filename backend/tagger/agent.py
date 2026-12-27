@@ -3,9 +3,8 @@ InstrumentTagger Agent - Classifies financial instruments using OpenAI Agents SD
 """
 
 import os
-from typing import List
+from typing import Dict, List, Tuple
 import logging
-from decimal import Decimal
 
 from pydantic import BaseModel, Field, field_validator, ConfigDict
 from agents import Agent, Runner, trace
@@ -98,62 +97,20 @@ class InstrumentClassification(BaseModel):
     symbol: str = Field(description="Ticker symbol of the instrument")
     name: str = Field(description="Name of the instrument")
     instrument_type: str = Field(description="Type: etf, stock, mutual_fund, bond_fund, etc.")
-    current_price: float = Field(description="Current price per share in USD", gt=0)
 
     # Separate allocation objects
     allocation_asset_class: AllocationBreakdown = Field(description="Asset class breakdown")
     allocation_regions: RegionAllocation = Field(description="Regional breakdown")
     allocation_sectors: SectorAllocation = Field(description="Sector breakdown")
 
-    @field_validator("allocation_asset_class")
-    def validate_asset_class_sum(cls, v: AllocationBreakdown):
-        total = v.equity + v.fixed_income + v.real_estate + v.commodities + v.cash + v.alternatives
-        if abs(total - 100.0) > 3:  # Allow small floating point errors
-            raise ValueError(f"Asset class allocations must sum to 100.0, got {total}")
-        return v
-
-    @field_validator("allocation_regions")
-    def validate_regions_sum(cls, v: RegionAllocation):
-        total = (
-            v.north_america
-            + v.europe
-            + v.asia
-            + v.latin_america
-            + v.africa
-            + v.middle_east
-            + v.oceania
-            + v.global_
-            + v.international
-        )
-        if abs(total - 100.0) > 3:
-            raise ValueError(f"Regional allocations must sum to 100.0, got {total}")
-        return v
-
-    @field_validator("allocation_sectors")
-    def validate_sectors_sum(cls, v: SectorAllocation):
-        total = (
-            v.technology
-            + v.healthcare
-            + v.financials
-            + v.consumer_discretionary
-            + v.consumer_staples
-            + v.industrials
-            + v.materials
-            + v.energy
-            + v.utilities
-            + v.real_estate
-            + v.communication
-            + v.treasury
-            + v.corporate
-            + v.mortgage
-            + v.government_related
-            + v.commodities
-            + v.diversified
-            + v.other
-        )
-        if abs(total - 100.0) > 3:
-            raise ValueError(f"Sector allocations must sum to 100.0, got {total}")
-        return v
+    @field_validator("allocation_asset_class", "allocation_regions", "allocation_sectors")
+    def scale_to_100(cls, v, info):
+        """Scale percentages that are close to 100 in total, and refuse any that aren't"""
+        percentages = v.model_dump()
+        total = sum(percentages.values())
+        if abs(total - 100.0) > 10:
+            raise ValueError(f"{info.field_name} must sum to 100, got {total}")
+        return v.model_copy(update={k: p * 100 / total for k, p in percentages.items()})
 
 
 async def classify_instrument(
@@ -205,7 +162,9 @@ async def classify_instrument(
         raise
 
 
-async def tag_instruments(instruments: List[dict]) -> List[InstrumentClassification]:
+async def tag_instruments(
+    instruments: List[dict],
+) -> Tuple[List[InstrumentClassification], List[Dict[str, str]]]:
     """
     Tag multiple instruments with simple retry logic.
 
@@ -213,7 +172,7 @@ async def tag_instruments(instruments: List[dict]) -> List[InstrumentClassificat
         instruments: List of dicts with symbol, name, and optionally instrument_type
 
     Returns:
-        List of classifications
+        List of classifications, and a list of errors for the instruments that failed
     """
     import asyncio
 
@@ -231,6 +190,7 @@ async def tag_instruments(instruments: List[dict]) -> List[InstrumentClassificat
 
     # Process instruments sequentially with small delay
     results = []
+    errors = []
     for i, instrument in enumerate(instruments):
         # Small delay between requests to avoid rate limits
         if i > 0:
@@ -242,14 +202,15 @@ async def tag_instruments(instruments: List[dict]) -> List[InstrumentClassificat
                 name=instrument.get("name", ""),
                 instrument_type=instrument.get("instrument_type", "etf"),
             )
+            # Keep our symbol, in case the model writes it differently (BRK-B for BRK.B)
+            classification.symbol = instrument["symbol"]
             logger.info(f"Successfully classified {instrument['symbol']}")
             results.append(classification)
         except Exception as e:
             logger.error(f"Failed to classify {instrument['symbol']}: {e}")
-            results.append(None)
+            errors.append({"symbol": instrument["symbol"], "error": str(e)})
 
-    # Filter out None values
-    return [r for r in results if r is not None]
+    return results, errors
 
 
 def classification_to_db_format(classification: InstrumentClassification) -> InstrumentCreate:
@@ -315,9 +276,6 @@ def classification_to_db_format(classification: InstrumentClassification) -> Ins
         symbol=classification.symbol,
         name=classification.name,
         instrument_type=classification.instrument_type,
-        current_price=Decimal(
-            str(classification.current_price)
-        ),  # Use actual price from classification
         allocation_asset_class=asset_class_dict,
         allocation_regions=regions_dict,
         allocation_sectors=sectors_dict,

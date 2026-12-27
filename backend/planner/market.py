@@ -57,6 +57,7 @@ def update_instrument_prices(job_id: str, db) -> None:
 def update_prices_for_symbols(symbols: Set[str], db) -> None:
     """
     Fetch and update prices for a set of symbols using polygon.io.
+    A symbol with no new price keeps its last known price in the database.
 
     Args:
         symbols: Set of ticker symbols to update
@@ -107,7 +108,7 @@ def update_prices_for_symbols(symbols: Set[str], db) -> None:
     # Log symbols that didn't get prices
     missing = set(symbols_list) - set(price_map.keys())
     if missing:
-        logger.warning(f"Market: No prices found for: {missing}")
+        logger.warning(f"Market: No new prices for {missing}. Keeping their last known prices")
 
 
 def get_all_portfolio_symbols(db) -> Set[str]:

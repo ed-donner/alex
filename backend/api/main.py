@@ -368,10 +368,6 @@ async def create_position(position: PositionCreate, clerk_user_id: str = Depends
         instrument = db.instruments.find_by_symbol(position.symbol.upper())
         if not instrument:
             logger.info(f"Creating new instrument: {position.symbol.upper()}")
-            # Create a basic instrument entry with default allocations
-            # Import the schema from database
-            from src.schemas import InstrumentCreate
-
             # Determine type based on common patterns
             symbol_upper = position.symbol.upper()
             if len(symbol_upper) <= 5 and symbol_upper.isalpha():
@@ -379,19 +375,12 @@ async def create_position(position: PositionCreate, clerk_user_id: str = Depends
             else:
                 instrument_type = "etf"
 
-            # Create instrument with basic default allocations
-            # These can be updated later by the tagger agent
-            new_instrument = InstrumentCreate(
-                symbol=symbol_upper,
-                name=f"{symbol_upper} - User Added",  # Basic name, can be updated later
-                instrument_type=instrument_type,
-                current_price=Decimal("0.00"),  # Price will be updated by background processes
-                allocation_regions={"north_america": 100.0},  # Default to 100% NA
-                allocation_sectors={"other": 100.0},  # Default to 100% other
-                allocation_asset_class={"equity": 100.0} if instrument_type == "stock" else {"fixed_income": 100.0}
-            )
-
-            db.instruments.create_instrument(new_instrument)
+            # Leave the allocations empty, so that the Planner calls the Tagger to fill them in
+            db.instruments.create({
+                "symbol": symbol_upper,
+                "name": f"{symbol_upper} - User Added",  # Basic name, updated by the Tagger
+                "instrument_type": instrument_type,
+            }, returning="symbol")
 
         # Add position
         position_id = db.positions.add_position(

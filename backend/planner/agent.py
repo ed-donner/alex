@@ -102,7 +102,11 @@ def handle_missing_instruments(job_id: str, db) -> None:
                 )
                 if not has_allocations:
                     missing.append(
-                        {"symbol": position["symbol"], "name": instrument.get("name", "")}
+                        {
+                            "symbol": position["symbol"],
+                            "name": instrument.get("name", ""),
+                            "instrument_type": instrument.get("instrument_type") or "etf",
+                        }
                     )
             else:
                 missing.append({"symbol": position["symbol"], "name": ""})
@@ -121,15 +125,13 @@ def handle_missing_instruments(job_id: str, db) -> None:
 
             result = json.loads(response["Payload"].read())
 
-            if isinstance(result, dict) and "statusCode" in result:
-                if result["statusCode"] == 200:
-                    logger.info(
-                        f"Planner: InstrumentTagger completed - Tagged {len(missing)} instruments"
-                    )
-                else:
-                    logger.error(
-                        f"Planner: InstrumentTagger failed with status {result['statusCode']}"
-                    )
+            if response.get("FunctionError") or result["statusCode"] != 200:
+                logger.error(f"Planner: InstrumentTagger failed: {result}")
+            else:
+                body = json.loads(result["body"])
+                logger.info(f"Planner: InstrumentTagger completed - Updated {body['updated']}")
+                for error in body["errors"]:
+                    logger.error(f"Planner: Could not tag {error['symbol']}: {error['error']}")
 
         except Exception as e:
             logger.error(f"Planner: Error tagging instruments: {e}")

@@ -99,6 +99,7 @@ class Instruments(BaseModel):
             'symbol': validated['symbol'],
             'name': validated['name'],
             'instrument_type': validated['instrument_type'],
+            'current_price': validated['current_price'],
             'allocation_regions': validated['allocation_regions'],
             'allocation_sectors': validated['allocation_sectors'],
             'allocation_asset_class': validated['allocation_asset_class']

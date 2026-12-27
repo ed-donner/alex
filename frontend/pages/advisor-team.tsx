@@ -121,7 +121,7 @@ export default function AdvisorTeam() {
               stage: 'error',
               message: 'Analysis failed',
               activeAgents: [],
-              error: job.error || 'Analysis encountered an error'
+              error: job.error_message || 'Analysis encountered an error'
             });
 
             if (pollInterval) {
@@ -130,7 +130,7 @@ export default function AdvisorTeam() {
             }
 
             // Emit failure event
-            emitAnalysisFailed(jobId, job.error);
+            emitAnalysisFailed(jobId, job.error_message);
 
             setIsAnalyzing(false);
             setCurrentJobId(null);

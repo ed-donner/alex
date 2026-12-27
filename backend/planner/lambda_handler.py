@@ -74,6 +74,10 @@ async def run_orchestrator(job_id: str) -> None:
                 max_turns=20
             )
             
+            # The job isn't complete if any agent failed
+            if context.failures:
+                raise RuntimeError("; ".join(f"{name} agent failed: {error}" for name, error in context.failures.items()))
+
             # Mark job as completed after all agents finish
             db.jobs.update_status(job_id, "completed")
             logger.info(f"Planner: Job {job_id} completed successfully")
@@ -136,14 +140,9 @@ def lambda_handler(event, context):
             }
 
         except Exception as e:
+            # Raise the error so that SQS tries again, then moves the message to the dead letter queue
             logger.error(f"Planner: Error in lambda handler: {e}", exc_info=True)
-            return {
-                'statusCode': 500,
-                'body': json.dumps({
-                    'success': False,
-                    'error': str(e)
-                })
-            }
+            raise
 
 # For local testing
 if __name__ == "__main__":

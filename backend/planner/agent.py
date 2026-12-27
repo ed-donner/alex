@@ -8,15 +8,16 @@ import boto3
 import logging
 from typing import Dict, List, Any, Optional
 from datetime import datetime
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
+from botocore.config import Config
 from agents import function_tool, RunContextWrapper
 from agents.extensions.models.litellm_model import LitellmModel
 
 logger = logging.getLogger()
 
-# Initialize Lambda client
-lambda_client = boto3.client("lambda")
+# Initialize Lambda client. The agents can run for up to 300 seconds, and boto3 stops waiting after 60 by default
+lambda_client = boto3.client("lambda", config=Config(read_timeout=310))
 
 # Lambda function names from environment
 TAGGER_FUNCTION = os.getenv("TAGGER_FUNCTION", "alex-tagger")
@@ -30,6 +31,7 @@ MOCK_LAMBDAS = os.getenv("MOCK_LAMBDAS", "false").lower() == "true"
 class PlannerContext:
     """Context for planner agent tools."""
     job_id: str
+    failures: Dict[str, str] = field(default_factory=dict)  # Agents whose latest call failed
 
 
 async def invoke_lambda_agent(
@@ -53,15 +55,15 @@ async def invoke_lambda_agent(
 
         result = json.loads(response["Payload"].read())
 
-        # Unwrap Lambda response if it has the standard format
-        if isinstance(result, dict) and "statusCode" in result and "body" in result:
-            if isinstance(result["body"], str):
-                try:
-                    result = json.loads(result["body"])
-                except json.JSONDecodeError:
-                    result = {"message": result["body"]}
-            else:
-                result = result["body"]
+        # Lambda sets FunctionError if the function crashed or timed out
+        if response.get("FunctionError"):
+            raise RuntimeError(result.get("errorMessage", "The Lambda function crashed"))
+
+        # The agents reply with a status code and a JSON body
+        status_code = result["statusCode"]
+        result = json.loads(result["body"])
+        if status_code != 200 or not result.get("success"):
+            raise RuntimeError(result.get("error") or result.get("message") or f"Status {status_code}")
 
         logger.info(f"{agent_name} completed successfully")
         return result
@@ -183,58 +185,67 @@ def load_portfolio_summary(job_id: str, db) -> Dict[str, Any]:
         raise
 
 
-async def invoke_reporter_internal(job_id: str) -> str:
+async def invoke_reporter_internal(context: PlannerContext) -> str:
     """
     Invoke the Report Writer Lambda to generate portfolio analysis narrative.
 
     Args:
-        job_id: The job ID for the analysis
+        context: The planner context, with the job ID and any failures
 
     Returns:
         Confirmation message
     """
-    result = await invoke_lambda_agent("Reporter", REPORTER_FUNCTION, {"job_id": job_id})
+    result = await invoke_lambda_agent("Reporter", REPORTER_FUNCTION, {"job_id": context.job_id})
 
     if "error" in result:
+        context.failures["Reporter"] = result["error"]
         return f"Reporter agent failed: {result['error']}"
+
+    context.failures.pop("Reporter", None)
 
     return "Reporter agent completed successfully. Portfolio analysis narrative has been generated and saved."
 
 
-async def invoke_charter_internal(job_id: str) -> str:
+async def invoke_charter_internal(context: PlannerContext) -> str:
     """
     Invoke the Chart Maker Lambda to create portfolio visualizations.
 
     Args:
-        job_id: The job ID for the analysis
+        context: The planner context, with the job ID and any failures
 
     Returns:
         Confirmation message
     """
     result = await invoke_lambda_agent(
-        "Charter", CHARTER_FUNCTION, {"job_id": job_id}
+        "Charter", CHARTER_FUNCTION, {"job_id": context.job_id}
     )
 
     if "error" in result:
+        context.failures["Charter"] = result["error"]
         return f"Charter agent failed: {result['error']}"
+
+    context.failures.pop("Charter", None)
 
     return "Charter agent completed successfully. Portfolio visualizations have been created and saved."
 
 
-async def invoke_retirement_internal(job_id: str) -> str:
+async def invoke_retirement_internal(context: PlannerContext) -> str:
     """
     Invoke the Retirement Specialist Lambda for retirement projections.
 
     Args:
-        job_id: The job ID for the analysis
+        context: The planner context, with the job ID and any failures
 
     Returns:
         Confirmation message
     """
-    result = await invoke_lambda_agent("Retirement", RETIREMENT_FUNCTION, {"job_id": job_id})
+    result = await invoke_lambda_agent("Retirement", RETIREMENT_FUNCTION, {"job_id": context.job_id})
 
     if "error" in result:
+        context.failures["Retirement"] = result["error"]
         return f"Retirement agent failed: {result['error']}"
+
+    context.failures.pop("Retirement", None)
 
     return "Retirement agent completed successfully. Retirement projections have been calculated and saved."
 
@@ -243,17 +254,17 @@ async def invoke_retirement_internal(job_id: str) -> str:
 @function_tool
 async def invoke_reporter(wrapper: RunContextWrapper[PlannerContext]) -> str:
     """Invoke the Report Writer agent to generate portfolio analysis narrative."""
-    return await invoke_reporter_internal(wrapper.context.job_id)
+    return await invoke_reporter_internal(wrapper.context)
 
 @function_tool
 async def invoke_charter(wrapper: RunContextWrapper[PlannerContext]) -> str:
     """Invoke the Chart Maker agent to create portfolio visualizations."""
-    return await invoke_charter_internal(wrapper.context.job_id)
+    return await invoke_charter_internal(wrapper.context)
 
 @function_tool
 async def invoke_retirement(wrapper: RunContextWrapper[PlannerContext]) -> str:
     """Invoke the Retirement Specialist agent for retirement projections."""
-    return await invoke_retirement_internal(wrapper.context.job_id)
+    return await invoke_retirement_internal(wrapper.context)
 
 
 def create_agent(job_id: str, portfolio_summary: Dict[str, Any], db):
